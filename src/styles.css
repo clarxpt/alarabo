@@ -70,21 +70,37 @@
 }
 
 @layer base {
-  * { border-color: var(--color-border); }
+  * {
+    border-color: var(--color-border);
+  }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
   }
-  input[type="range"] { accent-color: var(--primary); }
+  input[type="range"] {
+    accent-color: var(--primary);
+  }
 }
 
 @utility panel {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  box-shadow: 0 1px 2px oklch(0.2 0.04 255 / 6%), 0 8px 24px -12px oklch(0.2 0.04 255 / 12%);
+  box-shadow:
+    0 1px 2px oklch(0.2 0.04 255 / 6%),
+    0 8px 24px -12px oklch(0.2 0.04 255 / 12%);
 }
 
-@keyframes pulse-ring { 0%,100% { opacity: .55 } 50% { opacity: .9 } }
-@utility animate-beam { animation: pulse-ring 1.6s ease-in-out infinite; }
+@keyframes pulse-ring {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+@utility animate-beam {
+  animation: pulse-ring 1.6s ease-in-out infinite;
+}

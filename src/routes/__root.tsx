@@ -79,15 +79,24 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "ALARA — Simulador de Proteção Radiológica" },
-      { name: "description", content: "Simulador educativo de proteção radiológica no bloco operatório." },
+      {
+        name: "description",
+        content: "Simulador educativo de proteção radiológica no bloco operatório.",
+      },
       { property: "og:title", content: "ALARA" },
-      { property: "og:description", content: "Simulador educativo de proteção radiológica no bloco operatório." },
+      {
+        property: "og:description",
+        content: "Simulador educativo de proteção radiológica no bloco operatório.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap",
+      },
       {
         rel: "stylesheet",
         href: appCss,

@@ -37,52 +37,35 @@ export const CHEST_XRAY_USV = 20;
 /** Illustrative natural-background scenario: 3 mSv/year, not a verified national average. */
 export const PT_BACKGROUND_USV_DAY = 3000 / 365;
 
-/** Scatter is higher on the X-ray tube (ampola) side and lower on the detector side. */
-export const TUBE_SIDE_FACTOR = 1.5;
-export const DETECTOR_SIDE_FACTOR = 0.6;
-export const LATERAL_FACTOR = 1.0;
-export type SideZone = "tube" | "detector" | "lateral";
-
 /**
- * Zone relative to the patient: dy > 0 is the tube side (below the table),
- * dy < 0 the detector side (above). Near-lateral positions use 1.0.
- */
-export function sideZone(dx: number, dy: number, oblique = 0): SideZone {
-  const d = Math.max(1e-9, Math.hypot(dx, dy));
-  const theta = -oblique * 0.6 * Math.PI / 180; // matches the schematic SVG rotation
-  const cos = (-dx * Math.sin(theta) + dy * Math.cos(theta)) / d; // 1 = fully on tube side, -1 = fully on detector side
-  if (cos > 0.45) return "tube";
-  if (cos < -0.45) return "detector";
-  return "lateral";
-}
-export function sideFactor(zone: SideZone): number {
-  return zone === "tube" ? TUBE_SIDE_FACTOR : zone === "detector" ? DETECTOR_SIDE_FACTOR : LATERAL_FACTOR;
-}
-export const SIDE_LABEL: Record<SideZone, string> = {
-  tube: "Lado da ampola",
-  detector: "Lado do detetor",
-  lateral: "Lateral",
-};
-
-/**
- * C-arm angulation → operator scatter dose factor (relative to PA 0°/0°).
- * Source: Kuon E. et al., "Identification of less-irradiating tube angulations
- * in invasive cardiology", JACC 2004;44(7):1420-8 (doi:10.1016/j.jacc.2004.06.057).
- * The abstract reports mean operator ratios towards LAO 100° and RAO 100°
- * across cranial/caudal projections, and ~2.5× towards 30° cranial/caudal
- * across oblique projections; these are not isolated-axis calibrations. Intermediate angles are linearly
- * interpolated (educational simplification).
+ * C-arm angulation → operator scatter factor, relative to PA 0°/0°.
+ * Source: Kuon E. et al., JACC 2004;44(7):1420-8 (doi:10.1016/j.jacc.2004.06.057),
+ * operator standing on the patient's right: ×10.6 towards LAO 100°, ×2.4 towards
+ * RAO 100°, lowest around RAO 20°, ~×2.5 towards 30° cranial/caudal.
+ * No separate tube/detector side factor: the published ratios already include it.
  */
 export const LAO_100_FACTOR = 10.6;
 export const RAO_100_FACTOR = 2.4;
 export const CC_30_FACTOR = 2.5;
+/** The abstract gives no value at the RAO 20° minimum, so PA is held flat up to it. */
+export const RAO_PLATEAU = 20;
 export const MAX_OBLIQUE = 100;
 export const MAX_CC = 30;
-/** oblique: + LAO / − RAO (°); cc: + cranial / − caudal (°). */
-export function angulationFactor(oblique: number, cc: number): number {
+/** Curve for the patient's right side; t = obliquity towards the far end (+ LAO / − RAO). */
+function obliqueFactor(t: number): number {
+  if (t >= 0) return 1 + (LAO_100_FACTOR - 1) * (t / MAX_OBLIQUE);
+  return 1 + (RAO_100_FACTOR - 1) * (Math.max(0, -t - RAO_PLATEAU) / (MAX_OBLIQUE - RAO_PLATEAU));
+}
+/**
+ * oblique: + LAO / − RAO (°); cc: + cranial / − caudal (°).
+ * tableSide: +1 patient's right, −1 patient's left, 0 at the head or foot end.
+ * The left side mirrors the right (assumption: Kuon measured only one position).
+ */
+export function angulationFactor(oblique: number, cc: number, tableSide = 1): number {
   const o = Math.max(-MAX_OBLIQUE, Math.min(MAX_OBLIQUE, oblique));
   const c = Math.min(MAX_CC, Math.abs(cc));
-  const fo = 1 + ((o >= 0 ? LAO_100_FACTOR : RAO_100_FACTOR) - 1) * (Math.abs(o) / MAX_OBLIQUE);
+  const right = (1 + Math.max(-1, Math.min(1, tableSide))) / 2;
+  const fo = right * obliqueFactor(o) + (1 - right) * obliqueFactor(-o);
   const fc = 1 + (CC_30_FACTOR - 1) * (c / MAX_CC);
   return fo * fc;
 }
@@ -98,7 +81,8 @@ export interface DoseInput {
   distance: number;
   apron: ApronId;
   thyroidGlasses: boolean;
-  side?: SideZone;
+  /** +1 patient's right, −1 patient's left. */
+  tableSide?: number;
   oblique?: number;
   cc?: number;
 }
@@ -113,13 +97,32 @@ export interface DoseResult {
 
 export function computeDose(i: DoseInput): DoseResult {
   const baseRate = PROCEDURES[i.procedure].baseRate * SCATTER_FACTOR_USV;
-  if (!Number.isFinite(i.distance) || !Number.isFinite(i.minutes) || i.distance < 0 || i.minutes < 0 || !Number.isFinite(i.oblique ?? 0) || !Number.isFinite(i.cc ?? 0)) throw new RangeError("Invalid simulation input");
+  if (
+    !Number.isFinite(i.distance) ||
+    !Number.isFinite(i.minutes) ||
+    i.distance < 0 ||
+    i.minutes < 0 ||
+    !Number.isFinite(i.oblique ?? 0) ||
+    !Number.isFinite(i.cc ?? 0) ||
+    !Number.isFinite(i.tableSide ?? 1)
+  )
+    throw new RangeError("Invalid simulation input");
   const d = Math.max(0.5, i.distance);
-  const rateAtDistance = baseRate * (D_REF / d) ** 2 * sideFactor(i.side ?? "lateral") * angulationFactor(i.oblique ?? 0, i.cc ?? 0);
+  const rateAtDistance =
+    baseRate * (D_REF / d) ** 2 * angulationFactor(i.oblique ?? 0, i.cc ?? 0, i.tableSide);
   const unshielded = rateAtDistance * i.minutes;
   const transmission = Math.exp(-MU_PB * APRONS[i.apron].mmPb);
-  return { baseRate, rateAtDistance, unshielded, attenuation: 1 - transmission, dose: unshielded * transmission };
+  return {
+    baseRate,
+    rateAtDistance,
+    unshielded,
+    attenuation: 1 - transmission,
+    dose: unshielded * transmission,
+  };
 }
+
+/** Bump whenever the model changes; older saved scenarios are excluded from sums. */
+export const MODEL_VERSION = 3;
 
 export type RiskLevel = "safe" | "warn" | "danger";
 export function riskLevel(usv: number): RiskLevel {
@@ -134,5 +137,8 @@ export const RISK_LABEL: Record<RiskLevel, string> = {
 };
 
 export function fmt(n: number, digits = 2) {
-  return n.toLocaleString("pt-PT", { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  return n.toLocaleString("pt-PT", {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits,
+  });
 }

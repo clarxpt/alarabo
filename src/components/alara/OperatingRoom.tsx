@@ -15,6 +15,7 @@ interface Props {
   onMove: (id: ProfessionalId, p: Pos) => void;
   active: ProfessionalId[];
   oblique?: number;
+  cc?: number;
   angleLabel?: string;
 }
 
@@ -26,9 +27,15 @@ export function placeAt(p: Pos, meters: number): Pos {
   return { x: SOURCE.x + Math.cos(ang) * meters * SCALE, y: SOURCE.y + Math.sin(ang) * meters * SCALE };
 }
 
+/** Lateral position relative to the table: +1 patient's right (screen bottom), −1 left (screen top). */
+export function patientSideOf(p: Pos) {
+  const d = Math.hypot(p.x - SOURCE.x, p.y - SOURCE.y);
+  return d ? (p.y - SOURCE.y) / d : 0;
+}
+
 const riskVar = { safe: "var(--safe)", warn: "var(--warn)", danger: "var(--danger)" };
 
-export function OperatingRoom({ positions, doses, selected, intensity, onSelect, onMove, active, oblique = 0, angleLabel }: Props) {
+export function OperatingRoom({ positions, doses, selected, intensity, onSelect, onMove, active, oblique = 0, cc = 0, angleLabel }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<ProfessionalId | null>(null);
 
@@ -47,6 +54,13 @@ export function OperatingRoom({ positions, doses, selected, intensity, onSelect,
   };
 
   const a = 0.25 + intensity * 0.6;
+  // Plan view, patient supine with head to the left: LAO moves the detector to the
+  // patient's left (up) and the tube to the right (down); cranial moves the detector headwards.
+  const rad = Math.PI / 180, arm = 0.8 * SCALE;
+  const dx = -Math.sin(cc * rad) * arm, dy = -Math.sin(oblique * rad) * arm;
+  const det = { x: SOURCE.x + dx, y: SOURCE.y + dy };
+  const tube = { x: SOURCE.x - dx, y: SOURCE.y - dy };
+  const inPlane = Math.hypot(dx, dy) > 6;
   return (
     <svg
       ref={svgRef}
@@ -81,16 +95,17 @@ export function OperatingRoom({ positions, doses, selected, intensity, onSelect,
       <ellipse cx={SOURCE.x - SCALE} cy={SOURCE.y} rx={0.14 * SCALE} ry={0.12 * SCALE} fill="var(--accent)" stroke="var(--navy)" />
       <rect x={SOURCE.x - 0.85 * SCALE} y={SOURCE.y - 0.12 * SCALE} width={1.8 * SCALE} height={0.24 * SCALE} rx={10} fill="var(--accent)" stroke="var(--navy)" />
       {angleLabel && <text x={12} y={22} fontSize="13" fontWeight="600" fill="var(--navy)" fontFamily="var(--font-mono)">C-arm: {angleLabel}</text>}
-      {/* C-arm: detector above, tube (ampola) below; rotated for LAO/RAO */}
-      <g transform={`rotate(${-oblique * 0.6} ${SOURCE.x} ${SOURCE.y})`}>
-      <path d={`M ${SOURCE.x - 0.45 * SCALE} ${SOURCE.y - 0.8 * SCALE} A ${0.8 * SCALE} ${0.8 * SCALE} 0 0 0 ${SOURCE.x - 0.45 * SCALE} ${SOURCE.y + 0.8 * SCALE}`} fill="none" stroke="var(--navy)" strokeWidth="10" strokeLinecap="round" />
-      <rect x={SOURCE.x - 0.14 * SCALE} y={SOURCE.y - 0.88 * SCALE} width={0.28 * SCALE} height={0.18 * SCALE} rx={3} fill="var(--navy)" />
-      <rect x={SOURCE.x - 0.18 * SCALE} y={SOURCE.y + 0.7 * SCALE} width={0.36 * SCALE} height={0.16 * SCALE} rx={3} fill="var(--navy)" />
-      <polygon points={`${SOURCE.x - 0.12 * SCALE},${SOURCE.y + 0.7 * SCALE} ${SOURCE.x + 0.12 * SCALE},${SOURCE.y + 0.7 * SCALE} ${SOURCE.x + 0.22 * SCALE},${SOURCE.y - 0.7 * SCALE} ${SOURCE.x - 0.22 * SCALE},${SOURCE.y - 0.7 * SCALE}`} fill="var(--beam)" opacity=".35" className="animate-beam" />
-      <circle cx={SOURCE.x} cy={SOURCE.y} r={5} fill="var(--danger)" />
-      <text x={SOURCE.x + 0.25 * SCALE} y={SOURCE.y + 0.82 * SCALE} fontSize="11" fill="var(--navy)" fontFamily="var(--font-mono)">AMPOLA</text>
-      <text x={SOURCE.x + 0.25 * SCALE} y={SOURCE.y - 0.74 * SCALE} fontSize="11" fill="var(--navy)" fontFamily="var(--font-mono)">DETETOR</text>
-      <text x={SOURCE.x - 0.6 * SCALE} y={SOURCE.y + 1.1 * SCALE} fontSize="11" fill="var(--navy)" fontFamily="var(--font-mono)">ARCO EM C</text>
+      {/* C-arm seen from above: in PA the tube is under the table, hidden below the detector */}
+      <g pointerEvents="none">
+        <line x1={SOURCE.x} y1={SOURCE.y - 1.3 * SCALE} x2={det.x} y2={det.y} stroke="var(--navy)" strokeWidth="8" strokeLinecap="round" opacity=".5" />
+        <line x1={tube.x} y1={tube.y} x2={det.x} y2={det.y} stroke="var(--beam)" strokeWidth="14" opacity=".35" className="animate-beam" />
+        <rect x={tube.x - 0.2 * SCALE} y={tube.y - 0.2 * SCALE} width={0.4 * SCALE} height={0.4 * SCALE} rx={3} fill="none" stroke="var(--danger)" strokeWidth="2" strokeDasharray="4 3" />
+        <circle cx={det.x} cy={det.y} r={0.17 * SCALE} fill="var(--navy)" fillOpacity=".85" />
+        <circle cx={SOURCE.x} cy={SOURCE.y} r={3} fill="var(--danger)" />
+        <text x={det.x + 14} y={det.y - 14} fontSize="11" fill="var(--navy)" fontFamily="var(--font-mono)">{inPlane ? "DETETOR" : "DETETOR (ampola por baixo)"}</text>
+        {inPlane && <text x={tube.x + 14} y={tube.y + 22} fontSize="11" fill="var(--navy)" fontFamily="var(--font-mono)">AMPOLA</text>}
+        <text x={12} y={H - 30} fontSize="11" fill="var(--muted-foreground)" fontFamily="var(--font-mono)">Cabeça do doente à esquerda</text>
+        <text x={12} y={H - 14} fontSize="11" fill="var(--muted-foreground)" fontFamily="var(--font-mono)">Em cima: esquerda do doente · Em baixo: direita</text>
       </g>
 
       {active.map((id) => {

@@ -2,10 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock, Ruler, Shield, Stethoscope, Lightbulb, Scale, Save, X, Check, RotateCw, ChevronDown } from "lucide-react";
 import { AppShell } from "@/components/alara/AppShell";
-import { OperatingRoom, distanceOf, placeAt, SOURCE, type Pos } from "@/components/alara/OperatingRoom";
+import { OperatingRoom, distanceOf, patientSideOf, placeAt, SOURCE, type Pos } from "@/components/alara/OperatingRoom";
 import {
   APRONS, PROCEDURES, PROFESSIONALS, RISK_LABEL, MAX_OBLIQUE, MAX_CC, angulationFactor, angulationLabel, CHEST_XRAY_USV, PT_BACKGROUND_USV_DAY,
-  SIDE_LABEL, computeDose, fmt, riskLevel, sideZone,
+  MODEL_VERSION, computeDose, fmt, riskLevel,
   type ApronId, type ProcedureId, type ProfessionalId,
 } from "@/lib/alara/physics";
 import { saveRecord, loadHistory, type SessionRecord } from "@/lib/alara/history";
@@ -75,31 +75,34 @@ function Simulator() {
     const out = {} as Record<ProfessionalId, number>;
     (Object.keys(PROFESSIONALS) as ProfessionalId[]).forEach((id) => {
       const d = distanceOf(positions[id]);
-      const side = sideZone(positions[id].x - SOURCE.x, positions[id].y - SOURCE.y, oblique);
-      out[id] = computeDose({ procedure, minutes, apron: aprons[id], thyroidGlasses: tgs[id], distance: d, side, oblique, cc }).dose;
+      out[id] = computeDose({ procedure, minutes, apron: aprons[id], thyroidGlasses: tgs[id], distance: d, patientSide: patientSideOf(positions[id]), oblique, cc }).dose;
     });
     return out;
   }, [procedure, minutes, aprons, tgs, positions, oblique, cc]);
 
-  const side = sideZone(positions[selected].x - SOURCE.x, positions[selected].y - SOURCE.y, oblique);
-  const result = computeDose({ procedure, minutes, apron, thyroidGlasses, distance, side, oblique, cc });
+  const patientSide = patientSideOf(positions[selected]);
+  const angleFactor = angulationFactor(oblique, cc, patientSide);
+  const sideText = Math.abs(patientSide) < 0.35 ? "Topo da mesa" : patientSide > 0 ? "Lado direito do doente" : "Lado esquerdo do doente";
+  const result = computeDose({ procedure, minutes, apron, thyroidGlasses, distance, patientSide, oblique, cc });
   const level = riskLevel(result.dose);
 
   // Insight tracking: compare against last "committed" state
-  const prev = useRef({ sel: selected, distance, minutes, apron, thyroidGlasses, procedure, dose: result.dose });
+  const prev = useRef({ sel: selected, distance, minutes, apron, thyroidGlasses, procedure, oblique, cc, dose: result.dose });
   const [insight, setInsight] = useState<string>("Ajuste os parâmetros ou arraste os profissionais para ver o impacto na dose.");
   useEffect(() => {
     const t = setTimeout(() => {
       const p = prev.current;
       const d = result.dose;
-      if (p.sel !== selected) { prev.current = { sel: selected, distance, minutes, apron, thyroidGlasses, procedure, dose: d }; return; }
+      if (p.sel !== selected) { prev.current = { sel: selected, distance, minutes, apron, thyroidGlasses, procedure, oblique, cc, dose: d }; return; }
       if (Math.abs(d - p.dose) < 1e-6) return;
       const pct = Math.abs((1 - d / p.dose) * 100);
       const dir = d < p.dose ? "reduziu" : "aumentou";
       let msg = "";
       if (Math.abs(p.distance - distance) > 0.05) {
-        msg = `Mudar a distância de ${p.distance.toFixed(1)} m para ${distance.toFixed(1)} m ${dir} a sua dose em ${pct.toFixed(0)}% (modelo de distância e posição).`;
+        msg = `Mudar a distância de ${p.distance.toFixed(1)} m para ${distance.toFixed(1)} m ${dir} a sua dose em ${pct.toFixed(0)}% (inclui o efeito da posição).`;
 
+      } else if (p.oblique !== oblique || p.cc !== cc) {
+        msg = `Mudar a angulação para ${angulationLabel(oblique, cc)} ${dir} a sua dose em ${pct.toFixed(0)}% nesta posição.`;
       } else if (p.minutes !== minutes) {
         msg = `Alterar o tempo de ${p.minutes.toFixed(1)} para ${minutes.toFixed(1)} min ${dir} a dose em ${pct.toFixed(0)}%. A dose é diretamente proporcional ao tempo.`;
       } else if (p.apron !== apron || p.thyroidGlasses !== thyroidGlasses) {
@@ -108,15 +111,15 @@ function Simulator() {
         msg = `O procedimento selecionado tem taxa de dose base de ${PROCEDURES[procedure].baseRate} µSv/min (cenário ilustrativo) — a dose ${dir} ${pct.toFixed(0)}%.`;
       }
       if (msg) setInsight(msg);
-      prev.current = { sel: selected, distance, minutes, apron, thyroidGlasses, procedure, dose: d };
+      prev.current = { sel: selected, distance, minutes, apron, thyroidGlasses, procedure, oblique, cc, dose: d };
     }, 450);
     return () => clearTimeout(t);
-  }, [distance, minutes, apron, thyroidGlasses, procedure, result.dose, result.attenuation, selected]);
+  }, [distance, minutes, apron, thyroidGlasses, procedure, oblique, cc, result.dose, result.attenuation, selected]);
 
   const save = () => {
     const stored = saveRecord({
       id: crypto.randomUUID(), at: new Date().toISOString(), professional: PROFESSIONALS[selected].label,
-      procedure, minutes, apron, thyroidGlasses, distance, side, oblique, cc, modelVersion: 2, dose: result.dose,
+      procedure, minutes, apron, thyroidGlasses, distance, patientSide, oblique, cc, modelVersion: MODEL_VERSION, dose: result.dose,
     });
     if (!stored) { setInsight("Não foi possível guardar o cenário no navegador."); return; }
     setHistory(loadHistory());
@@ -125,7 +128,7 @@ function Simulator() {
   };
 
   const year = new Date().getFullYear();
-  const yearRecords = history.filter((r) => r.modelVersion === 2 && r.professional === PROFESSIONALS[selected].label && new Date(r.at).getFullYear() === year);
+  const yearRecords = history.filter((r) => r.modelVersion === MODEL_VERSION && r.professional === PROFESSIONALS[selected].label && new Date(r.at).getFullYear() === year);
   const accumulated = yearRecords.reduce((a, r) => a + r.dose, 0);
   const shiftDose = result.dose * perShift;
 
@@ -148,6 +151,7 @@ function Simulator() {
             onMove={(id, p) => setPositions((s) => ({ ...s, [id]: p }))}
             active={active}
             oblique={oblique}
+            cc={cc}
             angleLabel={angulationLabel(oblique, cc)}
           />
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
@@ -236,9 +240,8 @@ function Simulator() {
             </div>
             <div className={`mt-3 text-sm font-medium @4xl:mt-2 @4xl:text-xs ${riskText[level]}`}>● {RISK_LABEL[level]}</div>
             <div className="mt-1 text-xs text-muted-foreground @4xl:text-[11px]">
-              Posição: <span className="font-medium text-foreground">{SIDE_LABEL[side]}</span>
-              {side === "tube" && " — fator ilustrativo de 1,5."}
-              {side === "detector" && " — fator ilustrativo de 0,6."}
+              Posição: <span className="font-medium text-foreground">{sideText}</span>
+              {` — fator de angulação ×${angleFactor.toFixed(2).replace(".", ",")}.`}
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs @4xl:mt-2">
               <Stat label="Taxa a 1 m" value={`${fmt(result.baseRate, 1)} µSv/min`} />
@@ -267,12 +270,12 @@ function Simulator() {
             <Field icon={Clock} label="Tempo de fluoroscopia" value={`${minutes.toFixed(1)} min`}>
               <input type="range" min={0.1} max={10} step={0.1} value={minutes} onChange={(e) => setMinutes(+e.target.value)} className="w-full @4xl:h-3" />
             </Field>
-            <Field icon={RotateCw} label="Angulação do arco em C" value={`×${angulationFactor(oblique, cc).toFixed(2)}`}>
+            <Field icon={RotateCw} label="Angulação do arco em C" value={`×${angleFactor.toFixed(2)}`}>
               <div className="flex justify-between text-[11px] text-muted-foreground @4xl:text-[10px]"><span>RAO {MAX_OBLIQUE}°</span><span className="font-mono text-foreground">{oblique === 0 ? "PA 0°" : `${oblique > 0 ? "LAO" : "RAO"} ${Math.abs(oblique)}°`}</span><span>LAO {MAX_OBLIQUE}°</span></div>
               <input type="range" min={-MAX_OBLIQUE} max={MAX_OBLIQUE} step={10} value={oblique} onChange={(e) => setOblique(+e.target.value)} className="w-full @4xl:h-3" />
               <div className="mt-1 flex justify-between text-[11px] text-muted-foreground @4xl:mt-0.5 @4xl:text-[10px]"><span>Caudal {MAX_CC}°</span><span className="font-mono text-foreground">{cc === 0 ? "0°" : `${cc > 0 ? "Cranial" : "Caudal"} ${Math.abs(cc)}°`}</span><span>Cranial {MAX_CC}°</span></div>
               <input type="range" min={-MAX_CC} max={MAX_CC} step={5} value={cc} onChange={(e) => setCc(+e.target.value)} className="w-full @4xl:h-3" />
-              <p className="mt-1 text-[11px] text-muted-foreground @4xl:mt-0.5 @4xl:text-[10px] @4xl:leading-tight">Fonte: Kuon et al., JACC 2004 — dose no operador ×10,6 em LAO 100°, ×2,4 em RAO 100°, ×2,5 a 30° crânio-caudal (estudo de cardiologia; interpolação e combinação ilustrativas, não validadas para outros procedimentos).</p>
+              <p className="mt-1 text-[11px] text-muted-foreground @4xl:mt-0.5 @4xl:text-[10px] @4xl:leading-tight">Fonte: Kuon et al., JACC 2004 (operador à direita do doente): ×10,6 em LAO 100°, ×2,4 em RAO 100°, ×2,5 a 30° crânio-caudal, mínimo perto de RAO 20°. Lado esquerdo por simetria; interpolação e combinação ilustrativas, não validadas.</p>
             </Field>
             <Field icon={Ruler} label="Distância à fonte" value={`${distance.toFixed(2)} m`}>
               <input type="range" min={0.5} max={5} step={0.05} value={distance} onChange={(e) => setDistance(+e.target.value)} className="w-full @4xl:h-3" />

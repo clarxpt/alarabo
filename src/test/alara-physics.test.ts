@@ -26,7 +26,7 @@ describe("Illustrative dose model", () => {
     expect(computeDose({ ...base, distance: 0 }).dose).toBe(32);
     expect(() => computeDose({ ...base, minutes: -1 })).toThrow();
     expect(() => computeDose({ ...base, distance: NaN })).toThrow();
-    expect(() => computeDose({ ...base, patientSide: NaN })).toThrow();
+    expect(() => computeDose({ ...base, tableSide: NaN })).toThrow();
   });
   it("keeps illustrative display thresholds", () => {
     expect(riskLevel(4.99)).toBe("safe");

@@ -18,15 +18,15 @@ The project started in a Portuguese hospital department and, according to its ma
 
 ## Features
 
-| Area | What you can do |
-| --- | --- |
-| Staff | Place four roles: radiographer, lead surgeon, anaesthetist, nurse |
-| Procedures | Orthopaedics, cardiology, vascular surgery, ureterorenoscopy, pain medicine, central venous catheter |
-| Time and distance | 0.1 to 10 minutes of fluoroscopy, 0.5 to 5 m from the isocentre |
-| C-arm | LAO/RAO up to 100°, cranial/caudal up to 30° |
-| Shielding | No apron, 0.25 mm Pb or 0.5 mm Pb; thyroid collar and lead glasses (recorded, not quantified) |
-| Review | Save scenarios locally and compare them with reference values |
-| Learning | Time, distance and shielding principles, in Portuguese |
+| Area              | What you can do                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------- |
+| Staff             | Place four roles: radiographer, lead surgeon, anaesthetist, nurse                                    |
+| Procedures        | Orthopaedics, cardiology, vascular surgery, ureterorenoscopy, pain medicine, central venous catheter |
+| Time and distance | 0.1 to 10 minutes of fluoroscopy, 0.5 to 5 m from the isocentre                                      |
+| C-arm             | LAO/RAO up to 100°, cranial/caudal up to 30°                                                         |
+| Shielding         | No apron, 0.25 mm Pb or 0.5 mm Pb; thyroid collar and lead glasses (recorded, not quantified)        |
+| Review            | Save scenarios locally and compare them with reference values                                        |
+| Learning          | Time, distance and shielding principles, in Portuguese                                               |
 
 ## Educational use only
 

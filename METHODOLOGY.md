@@ -4,13 +4,13 @@ The output is an illustrative exposure proxy in µSv, not a validated effective 
 
     D = R × t × (1 m / d)² × A × exp(-8x)
 
-| Symbol | Meaning |
-| --- | --- |
-| R | Illustrative reference rate at 1 m, µSv/min: orthopaedics 8, cardiology 15, vascular 12, URS 4, pain 3, central venous catheter 2. Uncalibrated presets, not guideline dose rates or conversions from patient air kerma. |
-| t | Fluoroscopy time, minutes |
-| d | Horizontal distance from the isocentre, metres (minimum 0.5 m) |
-| A | C-arm angulation factor for the person's position (below) |
-| x | Apron lead equivalence, mm. The coefficient 8/mm is illustrative. |
+| Symbol | Meaning                                                                                                                                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R      | Illustrative reference rate at 1 m, µSv/min: orthopaedics 8, cardiology 15, vascular 12, URS 4, pain 3, central venous catheter 2. Uncalibrated presets, not guideline dose rates or conversions from patient air kerma. |
+| t      | Fluoroscopy time, minutes                                                                                                                                                                                                |
+| d      | Horizontal distance from the isocentre, metres (minimum 0.5 m)                                                                                                                                                           |
+| A      | C-arm angulation factor for the person's position (below)                                                                                                                                                                |
+| x      | Apron lead equivalence, mm. The coefficient 8/mm is illustrative.                                                                                                                                                        |
 
 ## Geometry
 

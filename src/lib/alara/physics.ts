@@ -58,13 +58,13 @@ function obliqueFactor(t: number): number {
 }
 /**
  * oblique: + LAO / − RAO (°); cc: + cranial / − caudal (°).
- * patientSide: +1 patient's right, −1 patient's left, 0 at the head or foot end.
+ * tableSide: +1 patient's right, −1 patient's left, 0 at the head or foot end.
  * The left side mirrors the right (assumption: Kuon measured only one position).
  */
-export function angulationFactor(oblique: number, cc: number, patientSide = 1): number {
+export function angulationFactor(oblique: number, cc: number, tableSide = 1): number {
   const o = Math.max(-MAX_OBLIQUE, Math.min(MAX_OBLIQUE, oblique));
   const c = Math.min(MAX_CC, Math.abs(cc));
-  const right = (1 + Math.max(-1, Math.min(1, patientSide))) / 2;
+  const right = (1 + Math.max(-1, Math.min(1, tableSide))) / 2;
   const fo = right * obliqueFactor(o) + (1 - right) * obliqueFactor(-o);
   const fc = 1 + (CC_30_FACTOR - 1) * (c / MAX_CC);
   return fo * fc;
@@ -82,7 +82,7 @@ export interface DoseInput {
   apron: ApronId;
   thyroidGlasses: boolean;
   /** +1 patient's right, −1 patient's left. */
-  patientSide?: number;
+  tableSide?: number;
   oblique?: number;
   cc?: number;
 }
@@ -104,12 +104,12 @@ export function computeDose(i: DoseInput): DoseResult {
     i.minutes < 0 ||
     !Number.isFinite(i.oblique ?? 0) ||
     !Number.isFinite(i.cc ?? 0) ||
-    !Number.isFinite(i.patientSide ?? 1)
+    !Number.isFinite(i.tableSide ?? 1)
   )
     throw new RangeError("Invalid simulation input");
   const d = Math.max(0.5, i.distance);
   const rateAtDistance =
-    baseRate * (D_REF / d) ** 2 * angulationFactor(i.oblique ?? 0, i.cc ?? 0, i.patientSide);
+    baseRate * (D_REF / d) ** 2 * angulationFactor(i.oblique ?? 0, i.cc ?? 0, i.tableSide);
   const unshielded = rateAtDistance * i.minutes;
   const transmission = Math.exp(-MU_PB * APRONS[i.apron].mmPb);
   return {

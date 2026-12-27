@@ -36,7 +36,7 @@ export function placeAt(p: Pos, meters: number): Pos {
 }
 
 /** Lateral position relative to the table: +1 patient's right (screen bottom), −1 left (screen top). */
-export function patientSideOf(p: Pos) {
+export function tableSideOf(p: Pos) {
   const d = Math.hypot(p.x - SOURCE.x, p.y - SOURCE.y);
   return d ? (p.y - SOURCE.y) / d : 0;
 }

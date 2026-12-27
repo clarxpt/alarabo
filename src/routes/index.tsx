@@ -17,7 +17,7 @@ import { AppShell } from "@/components/alara/AppShell";
 import {
   OperatingRoom,
   distanceOf,
-  patientSideOf,
+  tableSideOf,
   placeAt,
   SOURCE,
   type Pos,
@@ -127,7 +127,7 @@ function Simulator() {
         apron: aprons[id],
         thyroidGlasses: tgs[id],
         distance: d,
-        patientSide: patientSideOf(positions[id]),
+        tableSide: tableSideOf(positions[id]),
         oblique,
         cc,
       }).dose;
@@ -135,12 +135,12 @@ function Simulator() {
     return out;
   }, [procedure, minutes, aprons, tgs, positions, oblique, cc]);
 
-  const patientSide = patientSideOf(positions[selected]);
-  const angleFactor = angulationFactor(oblique, cc, patientSide);
+  const tableSide = tableSideOf(positions[selected]);
+  const angleFactor = angulationFactor(oblique, cc, tableSide);
   const sideText =
-    Math.abs(patientSide) < 0.35
+    Math.abs(tableSide) < 0.35
       ? "Topo da mesa"
-      : patientSide > 0
+      : tableSide > 0
         ? "Lado direito do doente"
         : "Lado esquerdo do doente";
   const result = computeDose({
@@ -149,7 +149,7 @@ function Simulator() {
     apron,
     thyroidGlasses,
     distance,
-    patientSide,
+    tableSide,
     oblique,
     cc,
   });
@@ -240,7 +240,7 @@ function Simulator() {
       apron,
       thyroidGlasses,
       distance,
-      patientSide,
+      tableSide,
       oblique,
       cc,
       modelVersion: MODEL_VERSION,

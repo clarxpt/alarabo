@@ -1,14 +1,47 @@
-# Educational calculation model
+# Educational calculation model (version 3)
 
 The output is an illustrative exposure proxy in µSv, not a validated effective dose quantity.
 
-D = R × t × (1 m / d)^2 × S × A × exp(-8x).
+    D = R × t × (1 m / d)² × A × exp(-8x)
 
-R is the illustrative reference rate at 1 m (µSv/min): orthopaedics 8, cardiology 15, vascular 12, URS 4, pain 3, central venous catheter 2. These are uncalibrated presets, not guideline dose rates or conversions from patient air kerma. t is minutes; d is distance in metres (minimum 0.5 m); x is apron lead equivalence in mm. S is a schematic side factor (1.5 tube, 0.6 detector, 1 lateral). A is a simplified angular factor using the existing Kuon-based endpoints, linear interpolation and multiplication of oblique and cranial/caudal factors. These assumptions are not validated across procedures. The side calculation follows the schematic rotation, not a physical 3D scatter map. The radial heat map is illustrative only.
+| Symbol | Meaning |
+| --- | --- |
+| R | Illustrative reference rate at 1 m, µSv/min: orthopaedics 8, cardiology 15, vascular 12, URS 4, pain 3, central venous catheter 2. Uncalibrated presets, not guideline dose rates or conversions from patient air kerma. |
+| t | Fluoroscopy time, minutes |
+| d | Horizontal distance from the isocentre, metres (minimum 0.5 m) |
+| A | C-arm angulation factor for the person's position (below) |
+| x | Apron lead equivalence, mm. The coefficient 8/mm is illustrative. |
 
-The apron coefficient 8/mm is illustrative. Thyroid collars and lead glasses protect particular organs; no global numerical reduction is assigned. Display categories at 5 and 20 µSv are pedagogical, not safety limits.
+## Geometry
 
-The 20 mSv annual effective-dose limit is shown solely as a numerical educational reference, not an allowable exposure budget. Chest X-ray (20 µSv) and natural background (3 mSv/year illustrative scenario) are displayed independently as reference values, not calculated equivalents. Saved scenarios are not personal dose records; totals across different roles and models are not presented as a personal dose. The annual effective-dose limit is not used to calculate a percentage or a number of permitted procedures. Older records are marked separately; the saved-scenario sum excludes prior model versions.
+The schematic is a plan view. The patient is supine with the head to the left of the screen, so the patient's right side is at the bottom. In PA 0° the X-ray tube is under the table, directly below the detector. LAO moves the detector towards the patient's left and the tube towards the right; cranial moves the detector towards the head.
+
+## Angulation factor
+
+Relative to PA 0°/0°, for a person on the patient's right (the usual operator position):
+
+- Towards LAO: linear from 1 to 10.6 at LAO 100°.
+- From PA to RAO 20°: 1. The source reports the minimum around RAO 20° but its abstract gives no value, so the model does not claim a reduction.
+- Beyond RAO 20°: linear from 1 to 2.4 at RAO 100°.
+- Cranial or caudal: linear from 1 to 2.5 at 30°, multiplied by the oblique factor.
+
+For a person on the patient's left the oblique curve is mirrored (LAO and RAO swap). Between the two sides, including the head and foot ends, the model blends both curves according to the lateral position.
+
+There is no separate tube-side or detector-side factor. In PA, both sides receive the same value at the same distance; differences appear only with angulation.
+
+## Assumptions that are not validated
+
+- Mirroring the curve to the patient's left. The source measured one operator position.
+- Linear interpolation between published endpoints.
+- Multiplying the oblique and cranial/caudal factors.
+- Applying cardiology measurements to other procedures.
+- The position blend at intermediate angles around the table.
+
+The radial heat map is illustrative only. Thyroid collars and lead glasses protect particular organs; no global numerical reduction is assigned. Display categories at 5 and 20 µSv are pedagogical, not safety limits.
+
+## Reference values
+
+The 20 mSv annual effective-dose limit is shown solely as a numerical educational reference, not an allowable exposure budget. Chest X-ray (20 µSv) and natural background (3 mSv/year illustrative scenario) are reference values, not calculated equivalents. Saved scenarios are not personal dose records. Scenarios saved with an earlier model version are marked and excluded from the sum.
 
 ## Validation needed
 

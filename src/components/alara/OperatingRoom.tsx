@@ -209,8 +209,9 @@ export function OperatingRoom({
         <circle cx={det.x} cy={det.y} r={0.17 * SCALE} fill="var(--navy)" fillOpacity=".85" />
         <circle cx={SOURCE.x} cy={SOURCE.y} r={3} fill="var(--danger)" />
         <text
-          x={det.x + 14}
-          y={det.y - 14}
+          x={SOURCE.x + 45}
+          y={SOURCE.y - 1.3 * SCALE - 10}
+          textAnchor="end"
           fontSize="11"
           fill="var(--navy)"
           fontFamily="var(--font-mono)"

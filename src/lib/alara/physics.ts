@@ -97,12 +97,28 @@ export interface DoseResult {
 
 export function computeDose(i: DoseInput): DoseResult {
   const baseRate = PROCEDURES[i.procedure].baseRate * SCATTER_FACTOR_USV;
-  if (!Number.isFinite(i.distance) || !Number.isFinite(i.minutes) || i.distance < 0 || i.minutes < 0 || !Number.isFinite(i.oblique ?? 0) || !Number.isFinite(i.cc ?? 0) || !Number.isFinite(i.patientSide ?? 1)) throw new RangeError("Invalid simulation input");
+  if (
+    !Number.isFinite(i.distance) ||
+    !Number.isFinite(i.minutes) ||
+    i.distance < 0 ||
+    i.minutes < 0 ||
+    !Number.isFinite(i.oblique ?? 0) ||
+    !Number.isFinite(i.cc ?? 0) ||
+    !Number.isFinite(i.patientSide ?? 1)
+  )
+    throw new RangeError("Invalid simulation input");
   const d = Math.max(0.5, i.distance);
-  const rateAtDistance = baseRate * (D_REF / d) ** 2 * angulationFactor(i.oblique ?? 0, i.cc ?? 0, i.patientSide);
+  const rateAtDistance =
+    baseRate * (D_REF / d) ** 2 * angulationFactor(i.oblique ?? 0, i.cc ?? 0, i.patientSide);
   const unshielded = rateAtDistance * i.minutes;
   const transmission = Math.exp(-MU_PB * APRONS[i.apron].mmPb);
-  return { baseRate, rateAtDistance, unshielded, attenuation: 1 - transmission, dose: unshielded * transmission };
+  return {
+    baseRate,
+    rateAtDistance,
+    unshielded,
+    attenuation: 1 - transmission,
+    dose: unshielded * transmission,
+  };
 }
 
 /** Bump whenever the model changes; older saved scenarios are excluded from sums. */
@@ -121,5 +137,8 @@ export const RISK_LABEL: Record<RiskLevel, string> = {
 };
 
 export function fmt(n: number, digits = 2) {
-  return n.toLocaleString("pt-PT", { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  return n.toLocaleString("pt-PT", {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits,
+  });
 }
